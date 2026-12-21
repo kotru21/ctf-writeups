@@ -25,8 +25,9 @@ OWNER, PROJECT = os.environ.get("GITHUB_REPOSITORY", "kotru21/ctf-writeups").spl
 REPO = f"https://github.com/{OWNER}/{PROJECT}"
 PLATFORM = "https://bsuirctf.by/"
 SITE = "BSUIR CTF"
+YEAR = 2026
 THEME = "#060912"
-app.jinja_env.globals.update(site=SITE, event=f"{SITE} 2026", theme=THEME)
+app.jinja_env.globals.update(site=SITE, year=YEAR, event=f"{SITE} {YEAR}", theme=THEME)
 
 
 @app.template_global()
@@ -290,11 +291,14 @@ def sitemap():
 
 
 if __name__ == "__main__":
-    if "--pages" in sys.argv:
+    base_url = os.environ.get("PAGES_URL", f"https://{OWNER.lower()}.github.io/{PROJECT}/").rstrip("/") + "/"
+    if "--wiki-home" in sys.argv:
+        with app.test_request_context(base_url=base_url):
+            print(render_template("github-wiki.md", groups=catalog(), platform=PLATFORM))
+    elif "--pages" in sys.argv:
         from flask_frozen import Freezer
 
-        base_url = os.environ.get("PAGES_URL", f"https://{OWNER.lower()}.github.io/{PROJECT}/")
-        app.config.update(FREEZER_BASE_URL=base_url.rstrip("/") + "/",
+        app.config.update(FREEZER_BASE_URL=base_url,
                           FREEZER_DESTINATION=ROOT.parent / "scratch/pages" / PROJECT)
         freezer = Freezer(app)
 
