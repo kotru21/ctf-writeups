@@ -21,10 +21,22 @@
     <iframe src="{{ pdf }}#view=FitH" title="{{ doc.title }}"></iframe>
   {% else %}
     <div class="paper">
-      {% if toc %}
+      {% if toc|length == 1 %}
+      {% set anchor, label = toc[0] %}
+      <a class="toc-jump" href="#{{ anchor }}">{{ icon('arrow-right') }} {{ label }}</a>
+      {% elif toc %}
       <details class="toc">
-        <summary>На этой странице</summary>
-        {% for anchor, label in toc %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
+        <summary>
+          {{ icon('list') }}
+          <span class="toc-label">Содержание</span>
+          <span class="toc-section"></span>
+          <span class="toc-total">{{ toc|length|plural('раздел раздела разделов') }}</span>
+          <span class="toc-position"></span>
+          {{ icon('chevron-right') }}
+        </summary>
+        <nav class="toc-links" aria-label="Разделы статьи">
+          {% for anchor, label in toc %}<a href="#{{ anchor }}">{{ label }}</a>{% endfor %}
+        </nav>
       </details>
       {% endif %}
       <article>{{ body|safe }}</article>

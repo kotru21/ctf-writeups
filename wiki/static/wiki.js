@@ -3,7 +3,8 @@ const root = $('.brand').pathname
 const main = $('#main')
 let renderedPath = location.pathname
 let saved = new Set()
-let search, rows, original, lastRefresh, headings = [], activeSection
+let search, rows, original, lastRefresh, toc, headings = [], activeSection
+const compactToc = matchMedia('(max-width: 1000px)')
 const scrollAreas = new ResizeObserver(entries => {
   for (const {target} of entries) {
     if (target.scrollWidth > target.clientWidth) target.tabIndex = 0
@@ -80,6 +81,10 @@ document.addEventListener('click', event => {
 })
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && compactToc.matches && toc?.open) {
+    toc.open = false
+    toc.querySelector('summary').focus({preventScroll: true})
+  }
   if (search && !main.inert && event.key === '/' && document.activeElement !== search &&
       !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
     event.preventDefault()
@@ -87,14 +92,55 @@ document.addEventListener('keydown', event => {
   }
 })
 
+function dismissToc(event) {
+  if (!toc?.open || !compactToc.matches) return
+  const followLink = event.type === 'click' && event.target.closest('a') &&
+    !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+  if (event.target === toc || !toc.contains(event.target) || followLink) toc.open = false
+}
+
+function fitToc() {
+  if (!toc?.open) return
+  if (compactToc.matches) {
+    toc.style.setProperty('--toc-bottom', toc.getBoundingClientRect().bottom + 12 + 'px')
+  }
+  // Only scroll the list. scrollIntoView would also move the article.
+  const list = toc.querySelector('.toc-links')
+  const link = list.querySelector('[aria-current]') || list.firstElementChild
+  if (compactToc.matches || link.offsetTop < list.scrollTop || link.offsetTop + link.offsetHeight > list.scrollTop + list.clientHeight) {
+    list.scrollTop = link.offsetTop - (list.clientHeight - link.offsetHeight) / 2
+  }
+}
+
 function markSection() {
-  if (!headings.length) return
+  if (!toc) return
   const end = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1
-  const current = end ? headings.at(-1) : headings.findLast(el => el.getBoundingClientRect().top <= 80) || headings[0]
+  let current = headings.findLast(el => el.getBoundingClientRect().top <= 80)
+  if (end) {
+    // Several short sections can share the same final scroll position.
+    const target = $('article h2:target')
+    current = target && target.getBoundingClientRect().top >= 0 ? target : headings.at(-1)
+  }
   if (current === activeSection) return
   activeSection = current
   $('.toc [aria-current]')?.removeAttribute('aria-current')
-  $('.toc a[href="#' + current.id + '"]').setAttribute('aria-current', 'location')
+  if (!current) return
+  const link = $('.toc a[href="#' + current.id + '"]')
+  link.setAttribute('aria-current', 'location')
+  $('.toc-section').textContent = link.textContent
+  $('.toc-position').textContent = (headings.indexOf(current) + 1) + ' / ' + headings.length
+  fitToc()
+}
+
+function initToc() {
+  toc = $('.toc')
+  headings = toc ? [...document.querySelectorAll('article h2')] : []
+  activeSection = null
+  if (!toc) return
+  toc.classList.add('sticky')
+  toc.open = !compactToc.matches
+  toc.ontoggle = fitToc
+  requestAnimationFrame(markSection)
 }
 
 function restoreSearch() {
@@ -122,13 +168,9 @@ function initPage() {
       filter()
     }
   }
-  const toc = $('.toc')
-  headings = toc ? [...document.querySelectorAll('article h2')] : []
-  if (toc) toc.open = matchMedia('(min-width: 1001px)').matches
-  activeSection = null
+  initToc()
   loadSaved()
   document.documentElement.classList.remove('filtering')
-  requestAnimationFrame(markSection)
 }
 
 async function fetchHTML(url, options) {
@@ -235,7 +277,15 @@ async function refresh() {
   } catch { /* Keep the previous list while offline. */ }
 }
 
+compactToc.addEventListener('change', () => { if (toc) toc.open = !compactToc.matches })
+document.addEventListener('click', dismissToc)
+document.addEventListener('focusin', dismissToc)
 addEventListener('scroll', markSection, {passive: true})
+addEventListener('hashchange', markSection)
+addEventListener('resize', () => {
+  markSection()
+  fitToc()
+})
 addEventListener('storage', event => { if (event.key === 'wiki-saved' || event.key === null) loadSaved() })
 addEventListener('pageshow', event => { if (event.persisted) loadSaved() })
 document.addEventListener('visibilitychange', refresh)

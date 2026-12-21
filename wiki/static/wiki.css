@@ -153,10 +153,36 @@ output:not(:empty) { text-align: center; min-width: 4ch; color: var(--muted); fo
 .crumbs strong, .crumbs h1 { margin-right: auto; font: inherit; font-weight: 500; color: #eaf0f8; overflow-wrap: anywhere }
 .next { margin-left: auto }
 .paper { display: grid; grid-template-columns: minmax(0, 1fr) 24%; gap: 5%; margin-top: 36px }
-.toc { grid-area: 1/2; position: sticky; align-self: start; top: 30px; color: var(--muted); font-size: 15px; max-height: 85vh; overflow: auto; overflow-wrap: anywhere }
-summary { color: white; cursor: pointer; margin-bottom: 12px; font-weight: 550 }
-.toc a { display: block; border-left: 1px solid var(--line); padding: 7px 15px }
-.toc a:hover, .toc a[aria-current] { color: var(--cyan); border-color: currentColor }
+.toc, .toc-jump { grid-area: 1/2; align-self: start; font-size: 15px; overflow-wrap: anywhere }
+.toc { position: sticky; top: 30px }
+.toc summary, .toc-jump {
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+  cursor: pointer; list-style: none; font-weight: 550;
+}
+.toc summary::-webkit-details-marker { display: none }
+.toc summary .icon:first-child, .toc-jump { color: var(--cyan) }
+.toc-jump .icon { transform: rotate(90deg) }
+.toc-jump:hover { text-decoration: underline }
+.toc summary .icon:last-child {
+  margin-left: auto; color: var(--muted); transform: rotate(90deg);
+  transition: transform .18s ease-out, color .18s;
+}
+.toc[open] summary .icon:last-child { transform: rotate(-90deg) }
+.toc-total, .toc-section, .toc-position { display: none }
+.toc-links {
+  display: block; position: relative; margin-top: 8px; max-height: calc(100dvh - 112px);
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: #405368 transparent;
+  color: var(--muted); line-height: 1.4;
+}
+.toc-links a {
+  min-height: 44px; padding: 10px 12px 10px 16px; border-left: 2px solid var(--line);
+  outline-offset: -2px;
+}
+.toc-links a[aria-current] { border-color: currentColor; background: #26effa0c }
+@media (hover: hover) {
+  .toc summary:hover .icon:last-child { color: var(--cyan) }
+  .toc-links a:hover { background: #26effa0c }
+}
 article { color: #d7e0ee; font-size: 17px; line-height: 1.75; overflow-wrap: anywhere; min-width: 0 }
 article h1, article h2, article h3 { color: white; margin: 1.4em 0 .6em }
 article h1 { font-size: clamp(30px,4vw,44px); margin-top: 0; letter-spacing: -.025em }
@@ -205,9 +231,37 @@ iframe { width: 100%; height: 80vh; border: 1px solid var(--line); border-radius
   .hero { padding: 44px 0 52px }
   .search { max-width: 57vw }
   .paper { display: flex; flex-direction: column; gap: 20px; margin-top: 24px }
-  .toc { position: static; max-height: none }
-  .toc summary { line-height: 44px; margin-bottom: 0 }
-  .toc a { padding-block: 11px }
+  :root:has(.toc.sticky) { scroll-padding-top: 0 }
+  .toc.sticky + article :is([id], :focus) { scroll-margin-top: 72px }
+  .reader { --gutter: 4vw }
+  .reader:has(.toc, .toc-jump) { width: auto; margin-inline: var(--gutter); padding-top: 10px }
+  .reader:has(.toc, .toc-jump) .crumbs { padding-bottom: 10px }
+  .paper:has(.toc, .toc-jump) { margin-top: 0; gap: 24px }
+  .toc, .toc-jump {
+    align-self: stretch; margin-inline: calc(-1 * var(--gutter)); font-size: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .toc { position: static }
+  .toc summary, .toc-jump { min-height: 52px; padding: 8px var(--gutter); outline-offset: -3px }
+  .toc summary .icon:last-child { margin-left: 0 }
+  .toc-total, .toc-position { flex: none; margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted) }
+  .toc-total { display: block }
+  .toc:not([open]):has([aria-current]) {
+    .toc-label { position: absolute; clip-path: inset(50%) }
+    .toc-total { display: none }
+    .toc-section { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    .toc-position { display: block; font-family: var(--mono) }
+  }
+  .toc summary, .toc-links { background: var(--surface) }
+  .toc-links { margin-top: 0; padding: 4px var(--gutter) 12px; max-height: none }
+  .toc-links a { min-height: 48px; padding-block: 12px }
+  /* Keep the native, in-flow list until the script can dismiss it. */
+  .toc.sticky { position: sticky; top: 0; z-index: 1 }
+  .toc.sticky[open]::before { content: ''; position: fixed; inset: 0; z-index: -1; background: #02050eb8 }
+  .toc.sticky .toc-links {
+    position: absolute; inset: 100% 0 auto; max-height: min(65dvh, 100dvh - var(--toc-bottom, 0px));
+    overscroll-behavior: contain; box-shadow: 0 16px 28px #0006;
+  }
 }
 @media (max-width: 770px) {
   header nav { gap: 4px; height: 62px }
@@ -226,6 +280,7 @@ iframe { width: 100%; height: 80vh; border: 1px solid var(--line); border-radius
 }
 @media (max-width: 680px) {
   .wrap { width: calc(100% - 36px) }
+  .reader { --gutter: 18px }
   .grid { grid-template-columns: minmax(0,1fr) }
   .hero { padding: 34px 0 24px }
   .panorama { height: 256px; object-position: 65% top }
